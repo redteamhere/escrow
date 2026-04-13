@@ -1,0 +1,50 @@
+services:
+  - type: web
+    name: telegram-escrow-bot
+    runtime: docker
+    plan: starter
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: APP_HOST
+        value: 0.0.0.0
+      - key: APP_PORT
+        value: 10000
+      - key: DATABASE_URL
+        fromDatabase:
+          name: telegram-escrow-db
+          property: connectionString
+      - key: BOT_TOKEN
+        sync: false
+      - key: ADMIN_ID
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: INSTRUCTIONS_URL
+        sync: false
+      - key: OUR_CHAT_URL
+        sync: false
+      - key: FORUM_URL
+        sync: false
+      - key: TOKEN_CONTRACT_ADDRESS
+        sync: false
+      - key: RPC_URL
+        sync: false
+      - key: CHAIN_ID
+        sync: false
+      - key: TREASURY_PRIVATE_KEY
+        sync: false
+      - key: SECRET_ENCRYPTION_KEY
+        sync: false
+      - key: ALCHEMY_AUTH_TOKEN
+        sync: false
+      - key: ALCHEMY_NETWORK
+        sync: false
+      - key: ALCHEMY_WEBHOOK_ID
+        sync: false
+      - key: ALCHEMY_WEBHOOK_SIGNING_KEY
+        sync: false
+
+databases:
+  - name: telegram-escrow-db
+    plan: basic-256mb
