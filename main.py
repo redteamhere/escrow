@@ -18,7 +18,7 @@ from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
+from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message, ReplyKeyboardMarkup, KeyboardButton
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from fastapi import FastAPI, Header, HTTPException, Request
 from web3 import Web3
@@ -36,6 +36,14 @@ dispatcher = Dispatcher()
 dispatcher.include_router(router)
 
 EMOJI_POOL = ["🐶", "🍉", "🚀", "🎯", "🌟", "🍀", "🔥", "🧠", "🎧", "🍓"]
+
+MENU_IMAGES = {
+    "home": "https://via.placeholder.com/800x400?text=Main+Menu",
+    "profile": "https://via.placeholder.com/800x400?text=Profile",
+    "search": "https://via.placeholder.com/800x400?text=Search",
+    "deals": "https://via.placeholder.com/800x400?text=Deals",
+    "help": "https://via.placeholder.com/800x400?text=Help",
+}
 
 
 @dataclass
@@ -122,57 +130,68 @@ def validate_evm_address(address: str) -> str:
 
 def main_menu_keyboard() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    builder.button(text="🔍 Search", callback_data="menu:search")
-    builder.button(text="📁 Deals", callback_data="menu:deals")
-    builder.button(text="👤 Profile", callback_data="menu:profile")
-    builder.button(text="👤 Help", callback_data="menu:help")
+    builder.button(text="🔍 Поиск", callback_data="menu:search")
+    builder.button(text="📁 Сделки", callback_data="menu:deals")
+    builder.button(text="👤 Профиль", callback_data="menu:profile")
+    builder.button(text="🆘 Помощь", callback_data="menu:help")
     builder.adjust(2, 2)
     return builder.as_markup()
 
 
+def main_menu_reply_keyboard() -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [KeyboardButton(text="🔍 Поиск"), KeyboardButton(text="📁 Сделки")],
+            [KeyboardButton(text="👤 Профиль"), KeyboardButton(text="🆘 Помощь")],
+        ],
+        resize_keyboard=True,
+        one_time_keyboard=False,
+    )
+
+
 def search_keyboard() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    builder.button(text="🔍 Search User", callback_data="search:prompt")
-    builder.button(text="🏠 Main Menu", callback_data="menu:home")
+    builder.button(text="🔎 Поиск пользователя", callback_data="search:prompt")
+    builder.button(text="🏠 Главное меню", callback_data="menu:home")
     builder.adjust(1, 1)
     return builder.as_markup()
 
 
 def profile_keyboard() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    builder.button(text="My Profile", callback_data="profile:view")
-    builder.button(text="Forums", url=str(settings().forum_url))
-    builder.button(text="Settings", callback_data="profile:settings")
-    builder.button(text="Deposit", callback_data="profile:deposit")
-    builder.button(text="🏠 Main Menu", callback_data="menu:home")
-    builder.adjust(2, 2, 1)
+    builder.button(text="👤 Мой профиль", callback_data="profile:view")
+    builder.button(text="🏛️ Форумы", url=str(settings().forum_url))
+    builder.button(text="⚙️ Настройки", callback_data="profile:settings")
+    builder.button(text="💳 Депозит", callback_data="profile:deposit")
+    builder.button(text="🏠 Главное меню", callback_data="menu:home")
+    builder.adjust(1, 1, 1, 1, 1)
     return builder.as_markup()
 
 
 def settings_keyboard() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    builder.button(text="🔐 Change PIN", callback_data="settings:change_pin")
-    builder.button(text="💳 Set Payout Address", callback_data="settings:set_payout")
-    builder.button(text="◀️ Back", callback_data="profile:view")
+    builder.button(text="🔐 Сменить PIN", callback_data="settings:change_pin")
+    builder.button(text="💳 Указать адрес выплат", callback_data="settings:set_payout")
+    builder.button(text="◀️ Назад", callback_data="profile:view")
     builder.adjust(1, 1, 1)
     return builder.as_markup()
 
 
 def help_keyboard() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    builder.button(text="📘 Instructions", url=str(settings().instructions_url))
-    builder.button(text="💬 Our Chat", url=str(settings().our_chat_url))
-    builder.button(text="⚖️ Arbitration", callback_data="help:arbitration")
-    builder.button(text="🆘 Help", callback_data="help:contact")
-    builder.button(text="🏠 Main Menu", callback_data="menu:home")
-    builder.adjust(2, 2, 1)
+    builder.button(text="📘 Инструкция", url=str(settings().instructions_url))
+    builder.button(text="💬 Наш чат", url=str(settings().our_chat_url))
+    builder.button(text="⚖️ Арбитраж", callback_data="help:arbitration")
+    builder.button(text="🆘 Помощь", callback_data="help:contact")
+    builder.button(text="🏠 Главное меню", callback_data="menu:home")
+    builder.adjust(1, 1, 1, 1, 1)
     return builder.as_markup()
 
 
 def deposit_keyboard() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    builder.button(text="🔄 Refresh", callback_data="profile:deposit")
-    builder.button(text="◀️ Back", callback_data="profile:view")
+    builder.button(text="🔄 Обновить", callback_data="profile:deposit")
+    builder.button(text="◀️ Назад", callback_data="profile:view")
     builder.adjust(1, 1)
     return builder.as_markup()
 
@@ -187,7 +206,7 @@ def build_deals_keyboard(trades: list[dict], user_id: int) -> InlineKeyboardMark
         )
 
     builder.button(text="🔄 Refresh", callback_data="menu:deals")
-    builder.button(text="🏠 Main Menu", callback_data="menu:home")
+    builder.button(text="🏠 Главное меню", callback_data="menu:home")
     if trades:
         builder.adjust(*([1] * len(trades)), 2)
     else:
@@ -220,7 +239,7 @@ def trade_keyboard(trade: dict, viewer_telegram_id: int) -> InlineKeyboardMarkup
 
     builder.button(text="🔄 Refresh", callback_data=f"trade:open:{trade_id}")
     builder.button(text="📁 Deals", callback_data="menu:deals")
-    builder.button(text="🏠 Main Menu", callback_data="menu:home")
+    builder.button(text="🏠 Главное меню", callback_data="menu:home")
     builder.adjust(2, 2, 1)
     return builder.as_markup()
 
@@ -321,28 +340,64 @@ def format_trade(trade: dict) -> str:
 async def present(
     target: Message | CallbackQuery,
     text: str,
-    reply_markup: InlineKeyboardMarkup | None = None,
+    reply_markup: InlineKeyboardMarkup | ReplyKeyboardMarkup | None = None,
     *,
     answer_callback: bool = True,
 ) -> None:
     if isinstance(target, CallbackQuery):
-        try:
-            await target.message.edit_text(
-                text,
-                reply_markup=reply_markup,
-                disable_web_page_preview=True,
-            )
-        except TelegramBadRequest:
+        if isinstance(reply_markup, ReplyKeyboardMarkup):
             await target.message.answer(
                 text,
                 reply_markup=reply_markup,
                 disable_web_page_preview=True,
             )
+        else:
+            try:
+                await target.message.edit_text(
+                    text,
+                    reply_markup=reply_markup,
+                    disable_web_page_preview=True,
+                )
+            except TelegramBadRequest:
+                await target.message.answer(
+                    text,
+                    reply_markup=reply_markup,
+                    disable_web_page_preview=True,
+                )
         if answer_callback:
             await target.answer()
         return
 
     await target.answer(text, reply_markup=reply_markup, disable_web_page_preview=True)
+
+
+async def present_photo(
+    target: Message | CallbackQuery,
+    photo_url: str,
+    caption: str,
+    reply_markup: InlineKeyboardMarkup | ReplyKeyboardMarkup | None = None,
+    *,
+    answer_callback: bool = True,
+) -> None:
+    if isinstance(target, CallbackQuery):
+        await target.message.answer_photo(
+            photo=photo_url,
+            caption=caption,
+            parse_mode=ParseMode.HTML,
+            reply_markup=reply_markup,
+            disable_web_page_preview=True,
+        )
+        if answer_callback:
+            await target.answer()
+        return
+
+    await target.answer_photo(
+        photo=photo_url,
+        caption=caption,
+        parse_mode=ParseMode.HTML,
+        reply_markup=reply_markup,
+        disable_web_page_preview=True,
+    )
 
 
 async def safe_notify(
@@ -412,12 +467,13 @@ async def ensure_user_ready(source: Message | CallbackQuery, state: FSMContext):
 
 
 async def show_main_menu(target: Message | CallbackQuery, user: dict) -> None:
-    await present(
+    await present_photo(
         target,
-        "🏠 <b>Main Menu</b>\n\n"
-        f"Welcome, {display_username(user['username'])}.\n"
-        "Use the buttons below to search users, manage deals, or open your profile.",
-        main_menu_keyboard(),
+        MENU_IMAGES["home"],
+        "🏠 <b>Главное меню</b>\n\n"
+        f"Добро пожаловать, {display_username(user['username'])}.\n"
+        "Пользуйтесь кнопками ниже для поиска, сделок и профиля.",
+        main_menu_reply_keyboard(),
     )
 
 
@@ -524,12 +580,32 @@ async def menu_search(callback: CallbackQuery, state: FSMContext) -> None:
     if user is None:
         return
 
-    await present(
+    await present_photo(
         callback,
-        "🔍 <b>Search</b>\n\n"
-        "Search user is used to view user info and create deals.\n"
-        "Enter username or ID.",
+        MENU_IMAGES["search"],
+        "🔍 <b>Поиск</b>\n\n"
+        "Кнопка «🔎 Поиск пользователя» служит для просмотра информации о пользователе и создания сделок.\n"
+        "Введите имя пользователя или ID.",
         search_keyboard(),
+    )
+
+
+@router.message(F.text.in_(["🔍 Search", "🔍 Поиск"]))
+async def text_menu_search(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    user = await ensure_user_ready(message, state)
+    if user is None:
+        return
+
+    await message.answer_photo(
+        photo=MENU_IMAGES["search"],
+        caption=
+            "🔍 <b>Поиск</b>\n\n"
+            "Кнопка «🔎 Поиск пользователя» служит для просмотра информации о пользователе и создания сделок.\n"
+            "Введите имя пользователя или ID.",
+        parse_mode=ParseMode.HTML,
+        reply_markup=search_keyboard(),
+        disable_web_page_preview=True,
     )
 
 
@@ -570,7 +646,7 @@ async def search_user(message: Message, state: FSMContext) -> None:
     builder = InlineKeyboardBuilder()
     builder.button(text="🤝 Start Trade", callback_data=f"trade:new:{target['id']}")
     builder.button(text="🔍 Search Again", callback_data="search:prompt")
-    builder.button(text="🏠 Main Menu", callback_data="menu:home")
+    builder.button(text="🏠 Главное меню", callback_data="menu:home")
     builder.adjust(1, 1, 1)
     await message.answer(format_search_result(target), reply_markup=builder.as_markup())
 
@@ -582,7 +658,27 @@ async def profile_view(callback: CallbackQuery, state: FSMContext) -> None:
     user = await ensure_user_ready(callback, state)
     if user is None:
         return
-    await present(callback, format_profile(user), profile_keyboard())
+    await present_photo(
+        callback,
+        MENU_IMAGES["profile"],
+        format_profile(user),
+        profile_keyboard(),
+    )
+
+
+@router.message(F.text.in_(["👤 Profile", "👤 Профиль"]))
+async def text_menu_profile(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    user = await ensure_user_ready(message, state)
+    if user is None:
+        return
+    await message.answer_photo(
+        photo=MENU_IMAGES["profile"],
+        caption=format_profile(user),
+        parse_mode=ParseMode.HTML,
+        reply_markup=profile_keyboard(),
+        disable_web_page_preview=True,
+    )
 
 
 @router.callback_query(F.data == "profile:settings")
@@ -677,11 +773,32 @@ async def menu_help(callback: CallbackQuery, state: FSMContext) -> None:
     if user is None:
         return
 
-    await present(
+    await present_photo(
         callback,
-        "🆘 <b>Help</b>\n\n"
-        "To ask questions, use “Our Chat”. If not resolved, use “Help” and select admin.",
+        MENU_IMAGES["help"],
+        "🆘 <b>Помощь</b>\n\n"
+        "Для перехода в чат, где можно задать вопросы другим пользователям, нажмите кнопку «Наш чат».\n"
+        "Если вопрос не решается — выберите «Помощь» и затем администратора.",
         help_keyboard(),
+    )
+
+
+@router.message(F.text.in_(["🆘 Help", "🆘 Помощь"]))
+async def text_menu_help(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    user = await ensure_user_ready(message, state)
+    if user is None:
+        return
+
+    await message.answer_photo(
+        photo=MENU_IMAGES["help"],
+        caption=
+            "🆘 <b>Помощь</b>\n\n"
+            "Для перехода в чат, где можно задать вопросы другим пользователям, нажмите кнопку «Наш чат».\n"
+            "Если вопрос не решается — выберите «Помощь» и затем администратора.",
+        parse_mode=ParseMode.HTML,
+        reply_markup=help_keyboard(),
+        disable_web_page_preview=True,
     )
 
 
@@ -723,10 +840,29 @@ async def menu_deals(callback: CallbackQuery, state: FSMContext) -> None:
 
     stats = await db().get_trade_dashboard(int(user["id"]))
     trades = await db().list_user_trades(int(user["id"]))
-    await present(
+    await present_photo(
         callback,
+        MENU_IMAGES["deals"],
         format_deals_dashboard(user, stats, trades),
         build_deals_keyboard(trades, int(user["id"])),
+    )
+
+
+@router.message(F.text.in_(["📁 Deals", "📁 Сделки"]))
+async def text_menu_deals(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    user = await ensure_user_ready(message, state)
+    if user is None:
+        return
+
+    stats = await db().get_trade_dashboard(int(user["id"]))
+    trades = await db().list_user_trades(int(user["id"]))
+    await message.answer_photo(
+        photo=MENU_IMAGES["deals"],
+        caption=format_deals_dashboard(user, stats, trades),
+        parse_mode=ParseMode.HTML,
+        reply_markup=build_deals_keyboard(trades, int(user["id"])),
+        disable_web_page_preview=True,
     )
 
 
@@ -1180,15 +1316,23 @@ async def process_funded_trade_notifications(trade_ids: list[int]) -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     loaded_settings = get_settings()
-    database = Database(
-        loaded_settings.database_url.get_secret_value(),
-        max_pool_size=loaded_settings.max_db_pool_size,
-    )
-    await database.open()
-    await database.init()
+    database = None
+    try:
+        database = Database(
+            loaded_settings.database_url.get_secret_value(),
+            max_pool_size=loaded_settings.max_db_pool_size,
+        )
+        await database.open()
+        await database.init()
+    except Exception as e:
+        print(f"Database connection failed: {e}. Running without database.")
+        database = None
 
     secret_box = SecretBox(loaded_settings.secret_encryption_key.get_secret_value())
-    payment_service = PaymentService(loaded_settings, database, secret_box)
+    payment_service = None
+    if database is not None:
+        payment_service = PaymentService(loaded_settings, database, secret_box)
+    
     bot = Bot(
         token=loaded_settings.bot_token.get_secret_value(),
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
@@ -1199,8 +1343,9 @@ async def lifespan(_: FastAPI):
     runtime.payments = payment_service
     runtime.bot = bot
 
-    await bot.delete_webhook(drop_pending_updates=True)
-    runtime.polling_task = asyncio.create_task(dispatcher.start_polling(bot))
+    if database is not None:
+        await bot.delete_webhook(drop_pending_updates=True)
+        runtime.polling_task = asyncio.create_task(dispatcher.start_polling(bot))
     try:
         yield
     finally:
@@ -1209,7 +1354,8 @@ async def lifespan(_: FastAPI):
             with suppress(asyncio.CancelledError):
                 await runtime.polling_task
         await bot.session.close()
-        await database.close()
+        if database is not None:
+            await database.close()
 
 
 app = FastAPI(title="Telegram Escrow Bot", lifespan=lifespan)
@@ -1237,6 +1383,10 @@ async def alchemy_webhook(
 
 
 if __name__ == "__main__":
+    # Fix for Windows asyncio event loop issue with psycopg
+    if hasattr(asyncio, 'WindowsSelectorEventLoopPolicy'):
+        asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+    
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
