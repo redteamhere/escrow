@@ -1316,23 +1316,13 @@ async def process_funded_trade_notifications(trade_ids: list[int]) -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     loaded_settings = get_settings()
-    database = None
-    try:
-        database = Database(
-            loaded_settings.database_url.get_secret_value(),
-            max_pool_size=loaded_settings.max_db_pool_size,
-        )
-        await database.open()
-        await database.init()
-    except Exception as e:
-        print(f"Database connection failed: {e}. Running without database.")
-        database = None
+
+    database = Database()
+    await database.init()
 
     secret_box = SecretBox(loaded_settings.secret_encryption_key.get_secret_value())
-    payment_service = None
-    if database is not None:
-        payment_service = PaymentService(loaded_settings, database, secret_box)
-    
+    payment_service = PaymentService(loaded_settings, database, secret_box)
+
     bot = Bot(
         token=loaded_settings.bot_token.get_secret_value(),
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
@@ -1343,9 +1333,8 @@ async def lifespan(_: FastAPI):
     runtime.payments = payment_service
     runtime.bot = bot
 
-    if database is not None:
-        await bot.delete_webhook(drop_pending_updates=True)
-        runtime.polling_task = asyncio.create_task(dispatcher.start_polling(bot))
+    await bot.delete_webhook(drop_pending_updates=True)
+    runtime.polling_task = asyncio.create_task(dispatcher.start_polling(bot))
     try:
         yield
     finally:
@@ -1354,8 +1343,7 @@ async def lifespan(_: FastAPI):
             with suppress(asyncio.CancelledError):
                 await runtime.polling_task
         await bot.session.close()
-        if database is not None:
-            await database.close()
+        await database.close()
 
 
 app = FastAPI(title="Telegram Escrow Bot", lifespan=lifespan)
